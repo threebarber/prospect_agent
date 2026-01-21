@@ -1,0 +1,258 @@
+{
+  "project_name": "AI Lead Generation Agent",
+  "objective": "Build an autonomous agent that researches a target company's ICP, finds matching prospects via Apollo, scores them with buying signals, and outputs qualified leads",
+  
+  "workflow": {
+    "step_1": {
+      "name": "ICP Research",
+      "tool": "Perplexity API",
+      "input": "target company website URL",
+      "action": "Research the company to extract their ideal customer profile",
+      "output_format": "pipe-delimited string",
+      "output_fields": [
+        "target_industries (comma-separated)",
+        "target_company_sizes (comma-separated)",
+        "target_buyer_roles (comma-separated decision-maker titles)",
+        "pain_points (comma-separated)",
+        "value_proposition (single sentence)"
+      ],
+      "example_output": "INDUSTRIES|B2B SaaS,HR Technology,Payroll|SIZES|50-200 employees,201-500 employees,501-1000 employees|ROLES|CEO,CTO,CFO,CHRO,CIO|POINTS|Fragmented siloed tool stacks,Time-consuming manual prospecting,Difficulty identifying decision-makers,Low-quality lead data,Managing multiple tools for discovery and outreach,Scaling personalized outreach|VALUE|Rippling is the world's first compound startup, unifying HR, IT, and Finance into one seamless platform that automates workflows across systems",
+      "current_prompt": "Research {{company_url}} for {{company_name}}. Identify: 1) Target industries (3-5), 2) Target company sizes, 3) Decision-maker titles (5-7 C-level/VP titles), 4) Main pain points (3-5), 5) Value proposition (one sentence). Return ONLY in this format: INDUSTRIES|industry1,industry2,industry3|SIZES|size1,size2|ROLES|CTO,VP Engineering,Chief Digital Officer|POINTS|pain1,pain2,pain3|VALUE|one sentence value prop"
+    },
+    
+    "step_2": {
+      "name": "Build Apollo Search Filters",
+      "tool": "OpenAI GPT-4o-mini with structured outputs",
+      "input": "ICP data from step 1",
+      "action": "Convert ICP into Apollo API search parameters",
+      "output_format": "JSON with schema enforcement",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "employee_ranges": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Apollo employee count ranges like ['51-200', '201-500', '501-1000']"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "5-7 industry/pain point keywords for Apollo search"
+          }
+        },
+        "required": ["employee_ranges", "keywords"]
+      },
+      "current_prompt": "Based on this ICP, create Apollo filters. Industries: {{icp_industries}}, Sizes: {{icp_sizes}}, Pain points: {{icp_pain_points}}. Generate: 1) 3-4 employee ranges matching the sizes (exclude 10K+), 2) 5 keyword tags from industries and pain points.",
+      "note": "Agent should intelligently decide which Apollo filters to use based on ICP context - not limited to just employees and keywords"
+    },
+    
+    "step_3": {
+      "name": "Search Companies",
+      "tool": "Apollo API",
+      "endpoint": "https://api.apollo.io/v1/organizations/search",
+      "method": "POST",
+      "input": "filters from step 2",
+      "required_params": {
+        "organization_locations": ["United States"],
+        "organization_num_employees_ranges": "array from GPT",
+        "q_organization_keyword_tags": "array from GPT",
+        "page": 1,
+        "per_page": 100
+      },
+      "available_filters": {
+        "basic": [
+          "organization_locations",
+          "organization_num_employees_ranges",
+          "q_organization_keyword_tags"
+        ],
+        "advanced": [
+          "organization_latest_funding_stage_cd",
+          "organization_latest_funding_date_range",
+          "organization_technologies",
+          "organization_num_retail_locations",
+          "organization_not_revenue_ranges",
+          "revenue_range",
+          "publicly_traded_symbol",
+          "sic_codes",
+          "naics_codes"
+        ],
+        "note": "Agent should dynamically choose which filters are relevant based on ICP"
+      },
+      "output_fields": [
+        "id",
+        "name",
+        "website_url",
+        "industry",
+        "estimated_num_employees",
+        "organization_revenue_printed",
+        "city",
+        "state",
+        "country",
+        "linkedin_url",
+        "phone",
+        "founded_year",
+        "keywords (array of 100+ relevant tags)",
+        "publicly_traded_symbol"
+      ],
+      "example_response": {
+        "organizations": [
+          {
+            "id": "57c4ace7a6da9867ee5599e7",
+            "name": "Google",
+            "website_url": "http://www.google.com",
+            "industry": "information technology & services",
+            "estimated_num_employees": 328000,
+            "city": "Mountain View",
+            "state": "California"
+          }
+        ],
+        "pagination": {
+          "total_entries": 1425016,
+          "total_pages": 14251,
+          "page": 1,
+          "per_page": 100
+        }
+      }
+    },
+    
+    "step_4": {
+      "name": "Score Companies",
+      "tool": "Perplexity API",
+      "input": "company data from Apollo + ICP context",
+      "action": "Research each company for ICP fit and buying signals",
+      "iteration": "loop through each company from step 3",
+      "output_format": "pipe-delimited string",
+      "output_fields": [
+        "score (0-100 integer)",
+        "reason (one sentence explanation of fit)",
+        "signals (recent buying signals: funding, hiring, product launches, or 'none')"
+      ],
+      "example_output": "SCORE|85|REASON|Rubrik aligns strongly with target industries like Computer Software and addresses pain points through cyber resiliency and automation solutions|SIGNALS|Strong Q3 FY2026 earnings with 48% revenue growth, new product launches including Rubrik Agent Cloud and partnerships with AWS",
+      "current_prompt": "Research {{company_website}} for recent signals. Context: {{company_name}}, Industry: {{industry}}, Size: {{employees}} employees, Revenue: {{revenue}}, Keywords: {{keywords}}. Score 0-100 for ICP fit based on: Target industries: {{icp_industries}}, Target sizes: {{icp_sizes}}, Pain points: {{icp_pain_points}}. Return ONLY in this exact format with NO extra text: SCORE|[number]|REASON|[one sentence explanation]|SIGNALS|[recent buying signals or none]"
+    },
+    
+    "step_5": {
+      "name": "Filter and Output",
+      "action": "Filter companies with score >= 60, return top prospects",
+      "output_format": "structured data (CSV, JSON, or Google Sheets)",
+      "output_fields": [
+        "target_company (original company we're prospecting for)",
+        "target_value_proposition",
+        "target_pain_points",
+        "target_buyer_roles",
+        "prospect_company_name",
+        "prospect_website",
+        "prospect_industry",
+        "prospect_employee_count",
+        "prospect_city",
+        "prospect_state",
+        "prospect_linkedin_url",
+        "prospect_score",
+        "prospect_fit_reason",
+        "prospect_buying_signals"
+      ],
+      "success_criteria": {
+        "minimum_prospects": 20,
+        "minimum_score": 60,
+        "ideal_count": "20-30 high-quality prospects"
+      }
+    }
+  },
+  
+  "agent_behavior": {
+    "autonomous_decisions": [
+      "Choose which Apollo filters are most relevant for each ICP",
+      "Decide if initial results are good enough or if filters need adjustment",
+      "Determine optimal number of companies to score (balance quality vs cost)",
+      "Identify when to stop scoring if enough high-quality prospects found"
+    ],
+    "iteration_strategy": "If fewer than 20 companies score >= 60, agent should broaden search filters and try again",
+    "error_handling": "If API calls fail, retry with exponential backoff. If Perplexity returns malformed data, extract what's possible and continue",
+    "cost_optimization": "Perplexity costs $0.005/call. Aim to score 50-100 companies max per run to balance quality and cost (~$0.25-0.50 per target company)"
+  },
+  
+  "api_configuration": {
+    "perplexity": {
+      "endpoint": "https://api.perplexity.ai/chat/completions",
+      "model": "sonar",
+      "auth": "Bearer token in Authorization header",
+      "cost_per_request": "$0.005",
+      "rate_limits": "not specified"
+    },
+    "openai": {
+      "endpoint": "https://api.openai.com/v1/chat/completions",
+      "model": "gpt-4o-mini",
+      "supports_structured_outputs": true,
+      "cost_per_1k_tokens": "~$0.0001",
+      "note": "Use response_format with json_schema for guaranteed valid JSON output"
+    },
+    "apollo": {
+      "endpoint": "https://api.apollo.io/v1/organizations/search",
+      "auth": "X-Api-Key header",
+      "rate_limits": {
+        "per_minute": 50,
+        "per_hour": 200,
+        "per_day": 600
+      },
+      "trial_credits": "599 remaining",
+      "paid_plan": "$49/month after trial",
+      "note": "Free plan does NOT support people search endpoints"
+    }
+  },
+  
+  "implementation_notes": {
+    "langchain_approach": "Use create_openai_functions_agent with custom tools",
+    "tools_needed": [
+      "research_icp(company_url: str) -> str",
+      "search_companies(filters: dict) -> list",
+      "score_company(company_url: str, company_context: str, icp_context: str) -> str"
+    ],
+    "no_tools_needed_for": [
+      "Parsing pipe-delimited responses (agent reads naturally)",
+      "Converting ICP to Apollo filters (agent reasons through it)",
+      "Filtering scores (agent can filter in reasoning)",
+      "Formatting output (agent can structure data natively)"
+    ],
+    "key_insight": "The agent's native reasoning replaces all the parsing, splitting, mapping, and filtering logic from Make.com. Only external API calls need to be tools."
+  },
+  
+  "make_com_context": {
+    "current_modules": [
+      "Module 1: Airtable trigger (watch for new companies with status='queued')",
+      "Module 2: Perplexity ICP research",
+      "Module 3: Text parser (extract ICP fields with regex)",
+      "Module 4.5: GPT build Apollo filters with structured outputs",
+      "Module 4.6: JSON parse GPT response",
+      "Module 4: Apollo organization search (per_page: 100)",
+      "Module 5: Iterator (loop through companies)",
+      "Module 13: Perplexity score each company",
+      "Module 14+: Text parsers to extract score/reason/signals",
+      "Module 15: Filter (score >= 60)",
+      "Module 16: Google Sheets output"
+    ],
+    "total_operations_per_run": "~15 operations per target company",
+    "make_limitations": [
+      "Can't dynamically build complex JSON without parsing hell",
+      "Limited error handling and retry logic",
+      "No autonomous decision-making",
+      "Fixed linear workflow",
+      "Parsing LLM outputs requires duct-tape solutions"
+    ]
+  },
+  
+  "desired_agent_interface": {
+    "input": "python agent.py 'https://rippling.com'",
+    "output": "CSV file with 20-30 qualified prospects",
+    "alternative_input": "Chat interface where user provides company URL",
+    "autonomous_behavior": true,
+    "success_message": "Found 23 prospects scoring 60+ for Rippling (https://rippling.com)"
+  },
+  
+  "next_steps": {
+    "phase_1": "Build basic agent with 3 tools (ICP research, company search, scoring)",
+    "phase_2": "Add autonomous iteration (adjust filters if results poor)",
+    "phase_3": "Add advanced Apollo filters based on ICP intelligence",
+    "phase_4": "Add people search when Apollo paid plan available",
+    "phase_5": "Integrate with Airtable or build web interface"
+  }
+}

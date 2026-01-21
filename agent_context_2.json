@@ -1,0 +1,693 @@
+{
+  "project_name": "AI Lead Generation Agent - Enhanced",
+  "version": "2.0",
+  "objective": "Build an autonomous agent that deeply researches a target company's ICP (including tech stack, funding signals, and disqualifiers), finds precisely matching prospects via Apollo's advanced filters, scores them with comprehensive buying signals and timing analysis, and outputs qualified leads with actionable intelligence",
+  
+  "workflow": {
+    "step_1": {
+      "name": "Deep ICP Research",
+      "tool": "Perplexity API",
+      "endpoint": "https://api.perplexity.ai/chat/completions",
+      "model": "sonar",
+      "input": "target company website URL",
+      "action": "Comprehensive research to extract detailed ideal customer profile including technology, funding, geographic, and behavioral signals",
+      "output_format": "pipe-delimited string with multiple sections",
+      "output_sections": {
+        "core_icp": {
+          "target_industries": "3-5 specific industries (comma-separated)",
+          "target_company_sizes": "employee ranges AND revenue ranges (comma-separated)",
+          "target_buyer_roles": "5-7 C-level/VP decision-maker titles (comma-separated)",
+          "pain_points": "3-5 specific problems they solve (comma-separated)",
+          "value_proposition": "single sentence describing their unique value"
+        },
+        "technology_intelligence": {
+          "customer_tech_stack": "platforms, tools, systems their customers typically use",
+          "integration_partners": "what systems they integrate with or complement",
+          "tech_buying_signals": "what technologies indicate buying intent"
+        },
+        "firmographic_signals": {
+          "ideal_funding_stages": "seed, series_a, series_b, series_c, growth, mature, etc.",
+          "business_model": "B2B, B2C, B2B2C, marketplace, etc.",
+          "ideal_revenue_ranges": "revenue brackets of ideal customers",
+          "geographic_focus": "US-only, North America, Global, specific regions"
+        },
+        "behavioral_timing": {
+          "buying_triggers": "events that trigger purchases (funding round, new VP hire, compliance deadline, system migration, growth phase)",
+          "sales_cycle_length": "typical time from first touch to close",
+          "seasonal_patterns": "any timing patterns in when customers buy"
+        },
+        "disqualifiers": {
+          "bad_fit_companies": "company types/characteristics that are NOT a good fit",
+          "excluded_industries": "industries to avoid",
+          "red_flags": "signals that indicate poor fit or low close probability"
+        },
+        "competitive_context": {
+          "main_competitors": "2-3 primary competitors",
+          "differentiation": "what makes them different from alternatives",
+          "winning_segments": "which customer segments they typically win"
+        }
+      },
+      "enhanced_prompt": "Research {{company_url}} extensively across multiple pages. Extract comprehensive ICP intelligence:\n\nCORE ICP:\n1) Target industries (3-5 specific industries, not generic categories)\n2) Target company sizes (provide both employee ranges like '50-200' AND revenue ranges like '$10M-$50M')\n3) Decision-maker titles (5-7 C-level/VP titles with budget authority)\n4) Pain points (3-5 specific, concrete problems they solve)\n5) Value proposition (one clear sentence)\n\nTECHNOLOGY INTELLIGENCE:\n6) What technology stack do their customers typically use? (CRMs, payment processors, HR systems, dev tools, etc.)\n7) What platforms/systems do they integrate with or complement?\n8) What technologies signal buying intent for their product?\n\nFIRMOGRAPHIC SIGNALS:\n9) Ideal funding stages (seed, series A-C, mature/profitable, etc.)\n10) Business model focus (B2B SaaS, B2C, marketplace, etc.)\n11) Revenue ranges of ideal customers (if mentioned)\n12) Geographic concentration (US-focused, global, specific regions)\n\nBEHAVIORAL & TIMING:\n13) What events/triggers cause companies to buy? (new funding, leadership change, compliance needs, growth phase, competitor dissatisfaction)\n14) Typical sales cycle length if mentioned\n15) Any seasonal or timing patterns\n\nDISQUALIFIERS:\n16) What types of companies are NOT a good fit?\n17) Industries or characteristics to exclude\n18) Red flags indicating bad fit or low probability\n\nCOMPETITIVE CONTEXT:\n19) Main competitors (2-3)\n20) Key differentiation from alternatives\n21) Which segments they win vs lose\n\nReturn ONLY in this exact format:\nINDUSTRIES|ind1,ind2,ind3|SIZES|50-200 employees,201-500 employees,$10M-$50M revenue|ROLES|CTO,VP Engineering,Chief Digital Officer|POINTS|pain1,pain2,pain3|VALUE|value proposition sentence|TECH|Salesforce,HubSpot,Stripe,AWS|INTEGRATIONS|Workday,SAP,Oracle|TECH_SIGNALS|uses Salesforce,has engineering team|FUNDING|series_a,series_b,series_c|BMODEL|B2B SaaS|REVENUE|$10M-$50M,$50M-$200M|GEO|United States,North America|TRIGGERS|new funding round,hired VP Sales,compliance deadline|CYCLE|3-6 months|EXCLUDE|pure retail,consumer apps,non-tech|REDFLAG|no technical team,sub-10 employees|COMPETITORS|competitor1,competitor2|DIFF|differentiation point|WINSEG|mid-market B2B",
+      "example_output": "INDUSTRIES|HR Technology,Payroll Software,B2B SaaS|SIZES|100-500 employees,501-1000 employees,$10M-$100M revenue|ROLES|CHRO,CFO,CTO,VP HR,VP Finance|POINTS|Fragmented HR/IT/Finance systems,Manual payroll processing,Compliance complexity,Poor employee onboarding|VALUE|Rippling unifies HR, IT, and Finance into one platform|TECH|Workday,BambooHR,ADP,Gusto,Zenefits|INTEGRATIONS|Slack,Google Workspace,Okta|TECH_SIGNALS|uses legacy HRIS,multiple HR vendors|FUNDING|series_b,series_c,growth|BMODEL|B2B SaaS|REVENUE|$10M-$100M|GEO|United States|TRIGGERS|rapid hiring,new CHRO hire,post-funding growth|CYCLE|2-4 months|EXCLUDE|under 50 employees,manufacturing-only,non-US|REDFLAG|enterprise 5000+ employees,heavy customization needs|COMPETITORS|Workday,ADP,Gusto|DIFF|compound startup model unifying HR/IT/Finance|WINSEG|fast-growing tech companies 100-1000 employees"
+    },
+    
+    "step_2": {
+      "name": "Build Intelligent Apollo Search Filters",
+      "tool": "OpenAI GPT-4o-mini with structured outputs",
+      "endpoint": "https://api.openai.com/v1/chat/completions",
+      "model": "gpt-4o-mini",
+      "input": "comprehensive ICP data from step 1",
+      "action": "Analyze ICP and intelligently select and configure Apollo API filters for maximum relevance",
+      "output_format": "JSON with strict schema enforcement",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "organization_num_employees_ranges": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Employee count ranges matching ICP sizes, e.g. ['51-200', '201-500', '501-1000']. Exclude ranges over 10000.",
+            "examples": [["51-200", "201-500"], ["11-50", "51-200", "201-500"]]
+          },
+          "q_organization_keyword_tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "5-8 keywords derived from industries, pain points, and tech stack",
+            "examples": [["B2B SaaS", "sales enablement", "CRM", "lead generation"]]
+          },
+          "organization_locations": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Geographic locations based on ICP geo focus",
+            "default": ["United States"],
+            "examples": [["United States"], ["United States", "Canada"], ["California", "New York", "Texas"]]
+          },
+          "organization_latest_funding_stage_cd": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Funding stages from ICP analysis. Options: seed, series_a, series_b, series_c, series_d, series_e, private_equity, acquired, public",
+            "examples": [["series_a", "series_b", "series_c"], ["seed", "series_a"]]
+          },
+          "organization_latest_funding_date_range": {
+            "type": "object",
+            "properties": {
+              "min": {"type": "string", "description": "Start date YYYY-MM-DD"},
+              "max": {"type": "string", "description": "End date YYYY-MM-DD"}
+            },
+            "description": "Filter companies funded within date range if timing matters. Use last 6-24 months for growth signals."
+          },
+          "revenue_range": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Revenue ranges if specified in ICP. Options: <1M, 1M-10M, 10M-50M, 50M-100M, 100M-250M, 250M-500M, 500M-1B, 1B-10B, 10B+",
+            "examples": [["10M-50M", "50M-100M", "100M-250M"]]
+          },
+          "organization_technologies": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Specific technologies from ICP tech stack that signal good fit. Use lowercase, common names.",
+            "examples": [["salesforce", "hubspot", "marketo"], ["workday", "bamboohr", "zenefits"]]
+          },
+          "organization_num_retail_locations": {
+            "type": "object",
+            "properties": {
+              "min": {"type": "integer"},
+              "max": {"type": "integer"}
+            },
+            "description": "Exclude pure retail if needed. Set max to 0-5 for non-retail, or omit if retail is acceptable."
+          },
+          "publicly_traded_symbol": {
+            "type": "string",
+            "enum": ["include", "exclude", "any"],
+            "description": "Include/exclude public companies based on ICP"
+          },
+          "excluded_keywords": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Keywords to EXCLUDE based on disqualifiers from ICP",
+            "examples": [["retail", "consumer", "manufacturing"], ["non-profit", "government"]]
+          }
+        },
+        "required": ["organization_num_employees_ranges", "q_organization_keyword_tags", "organization_locations"],
+        "additionalProperties": false
+      },
+      "enhanced_prompt": "You are an expert at converting ICP profiles into Apollo.io search filters. Analyze this comprehensive ICP and build the most relevant Apollo search configuration.\n\nICP DATA:\n- Industries: {{icp_industries}}\n- Company sizes: {{icp_sizes}}\n- Buyer roles: {{icp_buyer_roles}}\n- Pain points: {{icp_pain_points}}\n- Customer tech stack: {{icp_tech}}\n- Integration partners: {{icp_integrations}}\n- Tech signals: {{icp_tech_signals}}\n- Ideal funding stages: {{icp_funding}}\n- Business model: {{icp_business_model}}\n- Revenue ranges: {{icp_revenue}}\n- Geographic focus: {{icp_geo}}\n- Buying triggers: {{icp_triggers}}\n- Disqualifiers: {{icp_exclude}}\n- Red flags: {{icp_red_flags}}\n\nINSTRUCTIONS:\n1. Convert company size ranges to Apollo employee_ranges (exclude 10000+)\n2. Generate 5-8 keyword tags from industries, pain points, and tech ecosystem\n3. Set geographic locations based on geo focus\n4. Add funding stage filters if ICP specifies growth/funded companies\n5. Add technology filters if specific tech stack indicates fit\n6. Add revenue filters if specified\n7. Configure retail location limits if needed to exclude pure retail\n8. Add excluded keywords based on disqualifiers\n9. Only include filters that are clearly relevant - omit optional ones if not applicable\n\nReturn a valid JSON object matching the schema.",
+      "agent_decision_making": {
+        "filter_selection_logic": "Agent should intelligently decide which Apollo filters to include based on ICP specificity. If ICP mentions Salesforce integration, add to organization_technologies. If ICP says 'recently funded companies', add funding_date_range for last 12 months. If ICP excludes retail, set retail_locations max to 0.",
+        "dynamic_weighting": "Agent can adjust filter strictness - use broader filters if ICP is vague, tighter filters if ICP is very specific",
+        "fallback_strategy": "If Apollo returns <50 companies, agent should recognize filters are too strict and broaden them autonomously"
+      }
+    },
+    
+    "step_3": {
+      "name": "Search Companies with Advanced Filters",
+      "tool": "Apollo API",
+      "endpoint": "https://api.apollo.io/v1/organizations/search",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Api-Key": "{{APOLLO_API_KEY}}"
+      },
+      "input": "intelligent filters from step 2",
+      "base_parameters": {
+        "page": 1,
+        "per_page": 100
+      },
+      "available_filters": {
+        "geographic": {
+          "organization_locations": {
+            "type": "array",
+            "description": "Countries, states, or cities",
+            "examples": [["United States"], ["California", "New York"], ["San Francisco", "Austin", "Seattle"]]
+          }
+        },
+        "firmographic": {
+          "organization_num_employees_ranges": {
+            "type": "array",
+            "options": ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+"],
+            "description": "Employee count ranges"
+          },
+          "revenue_range": {
+            "type": "array",
+            "options": ["<1M", "1M-10M", "10M-50M", "50M-100M", "100M-250M", "250M-500M", "500M-1B", "1B-10B", "10B+"]
+          },
+          "organization_num_retail_locations": {
+            "type": "object",
+            "properties": {"min": "integer", "max": "integer"},
+            "description": "Filter by number of retail/physical locations"
+          },
+          "publicly_traded_symbol": {
+            "type": "boolean",
+            "description": "true to include only public companies, false to exclude them"
+          }
+        },
+        "funding_growth": {
+          "organization_latest_funding_stage_cd": {
+            "type": "array",
+            "options": ["seed", "series_a", "series_b", "series_c", "series_d", "series_e", "private_equity", "acquired", "public"],
+            "description": "Latest funding stage"
+          },
+          "organization_latest_funding_date_range": {
+            "type": "object",
+            "properties": {"min": "YYYY-MM-DD", "max": "YYYY-MM-DD"},
+            "description": "Date range of most recent funding"
+          },
+          "organization_total_funding": {
+            "type": "object",
+            "properties": {"min": "integer", "max": "integer"},
+            "description": "Total funding raised in dollars"
+          }
+        },
+        "technology": {
+          "organization_technologies": {
+            "type": "array",
+            "description": "Technologies/platforms the company uses (lowercase)",
+            "examples": [["salesforce", "hubspot"], ["aws", "stripe", "segment"]]
+          },
+          "technology_names": {
+            "type": "array",
+            "description": "Alternative to organization_technologies, more specific tool names"
+          }
+        },
+        "industry_classification": {
+          "q_organization_keyword_tags": {
+            "type": "array",
+            "description": "Industry keywords and business model descriptors",
+            "examples": [["b2b saas", "fintech", "enterprise software"]]
+          },
+          "organization_industry_tag_ids": {
+            "type": "array",
+            "description": "Specific Apollo industry tag IDs (advanced)"
+          },
+          "sic_codes": {
+            "type": "array",
+            "description": "Standard Industrial Classification codes"
+          },
+          "naics_codes": {
+            "type": "array",
+            "description": "North American Industry Classification System codes"
+          }
+        },
+        "temporal": {
+          "founded_year_range": {
+            "type": "object",
+            "properties": {"min": "integer", "max": "integer"},
+            "description": "Year company was founded",
+            "examples": [{"min": 2015, "max": 2023}]
+          },
+          "organization_created_at_date_range": {
+            "type": "object",
+            "description": "When company was added to Apollo database (less useful)"
+          }
+        },
+        "exclusions": {
+          "organization_not_revenue_ranges": {
+            "type": "array",
+            "description": "Revenue ranges to EXCLUDE"
+          },
+          "prospected_by_current_team": {
+            "type": "array",
+            "description": "Exclude companies already contacted (requires team ID)"
+          }
+        }
+      },
+      "response_structure": {
+        "organizations": {
+          "type": "array",
+          "items": {
+            "id": "string (Apollo org ID)",
+            "name": "string",
+            "website_url": "string",
+            "blog_url": "string",
+            "angellist_url": "string",
+            "linkedin_url": "string",
+            "twitter_url": "string",
+            "facebook_url": "string",
+            "primary_phone": "object with number and source",
+            "languages": "array",
+            "alexa_ranking": "integer",
+            "phone": "string",
+            "linkedin_uid": "string",
+            "founded_year": "integer",
+            "publicly_traded_symbol": "string or null",
+            "publicly_traded_exchange": "string or null",
+            "logo_url": "string",
+            "crunchbase_url": "string",
+            "primary_domain": "string",
+            "industry": "string",
+            "keywords": "array (100+ keyword tags per company)",
+            "estimated_num_employees": "integer",
+            "snippets_loaded": "boolean",
+            "industry_tag_id": "string",
+            "retail_location_count": "integer",
+            "raw_address": "string",
+            "street_address": "string",
+            "city": "string",
+            "state": "string",
+            "postal_code": "string",
+            "country": "string",
+            "organization_raw_address": "string",
+            "organization_city": "string",
+            "organization_street_address": "string",
+            "organization_state": "string",
+            "organization_country": "string",
+            "organization_postal_code": "string",
+            "suggest_location_enrichment": "boolean",
+            "domain": "string",
+            "team_id": "string",
+            "organization_id": "string",
+            "account_id": "string",
+            "organization": "object with additional org details",
+            "organization_revenue": "integer",
+            "organization_revenue_printed": "string (formatted like '$100M-$250M')",
+            "account": "object",
+            "departmental_head_count": "object with department sizes"
+          }
+        },
+        "pagination": {
+          "page": "integer",
+          "per_page": "integer",
+          "total_entries": "integer",
+          "total_pages": "integer"
+        },
+        "breadcrumbs": {
+          "type": "array",
+          "description": "Shows which filters were applied",
+          "example": [
+            {"label": "Location", "value": "United States"},
+            {"label": "Employee Count", "value": "51-200, 201-500"}
+          ]
+        }
+      },
+      "rate_limits": {
+        "per_minute": 50,
+        "per_hour": 200,
+        "per_day": 600
+      },
+      "cost_notes": "Trial includes 599 search credits. Paid plan is $49/month. Each search consumes 1 credit regardless of results returned.",
+      "agent_optimization": "Agent should request per_page: 100 to minimize API calls. If total_entries > 100, agent can decide whether to paginate or stick with first 100 best matches."
+    },
+    
+    "step_4": {
+      "name": "Comprehensive Company Scoring",
+      "tool": "Perplexity API",
+      "endpoint": "https://api.perplexity.ai/chat/completions",
+      "model": "sonar",
+      "input": "company data from Apollo + full ICP context",
+      "action": "Deep research on each company to score ICP fit, identify buying signals, assess technology compatibility, analyze timing, and provide actionable intelligence",
+      "iteration": "loop through each company from step 3 (typically 50-100 companies)",
+      "output_format": "pipe-delimited string with multiple intelligence sections",
+      "output_sections": {
+        "core_scoring": {
+          "score": "0-100 integer representing overall ICP fit",
+          "reason": "one sentence explanation of why they fit or don't fit"
+        },
+        "buying_signals": {
+          "recent_signals": "funding rounds, new executive hires, product launches, acquisitions, expansions, awards, news mentions",
+          "timing_assessment": "hot (actively in market), warm (showing signals), cold (no recent activity)"
+        },
+        "technology_analysis": {
+          "tech_stack_match": "yes/no + which relevant technologies they use",
+          "integration_compatibility": "whether they use systems that integrate with target product",
+          "tech_gaps": "technologies they're missing that target product addresses"
+        },
+        "competitive_intelligence": {
+          "competitor_usage": "are they using a competing solution? which one?",
+          "switching_likelihood": "high/medium/low based on entrenchment",
+          "competitive_advantage": "why target product would win vs incumbent"
+        },
+        "growth_momentum": {
+          "trajectory": "growing/stable/declining based on signals",
+          "growth_indicators": "hiring, expansion, funding, revenue growth mentions"
+        }
+      },
+      "enhanced_prompt": "Research {{company_website}} comprehensively. You are evaluating this company as a prospect for {{target_company_name}}.\n\nCOMPANY CONTEXT:\n- Name: {{company_name}}\n- Industry: {{company_industry}}\n- Size: {{company_employees}} employees\n- Revenue: {{company_revenue}}\n- Location: {{company_city}}, {{company_state}}\n- Founded: {{company_founded_year}}\n- Keywords: {{company_keywords}}\n- LinkedIn: {{company_linkedin}}\n\nTARGET ICP (what we're looking for):\n- Industries: {{icp_industries}}\n- Company sizes: {{icp_sizes}}\n- Pain points: {{icp_pain_points}}\n- Ideal tech stack: {{icp_tech}}\n- Integration partners: {{icp_integrations}}\n- Ideal funding: {{icp_funding}}\n- Geographic focus: {{icp_geo}}\n- Disqualifiers: {{icp_exclude}}\n- Buying triggers: {{icp_triggers}}\n\nANALYZE:\n\n1. ICP FIT SCORE (0-100):\n- How well do they match target industries?\n- Does their size fit the ideal range?\n- Do they exhibit the pain points?\n- Any disqualifying factors?\n\n2. BUYING SIGNALS (last 3-6 months):\n- Recent funding rounds or financial news\n- New executive hires (especially in relevant roles like CTO, VP Engineering, etc.)\n- Product launches or major announcements\n- Expansion news (new offices, markets, teams)\n- Technology investments or migrations\n- Partnerships or integrations announced\n- Any mentions of challenges/pain points in news\n\n3. TECHNOLOGY COMPATIBILITY:\n- Do they use any technologies from the ideal tech stack?\n- Do they use integration partners?\n- What's their current tech ecosystem?\n- Any tech gaps that target product fills?\n\n4. COMPETITIVE LANDSCAPE:\n- Are they currently using a competing solution?\n- How entrenched is the competitor?\n- Any signals of dissatisfaction with current tools?\n\n5. GROWTH TRAJECTORY:\n- Are they growing, stable, or declining?\n- Recent hiring activity\n- Market expansion signals\n- Momentum indicators\n\n6. TIMING ASSESSMENT:\n- Are they actively in-market (HOT)? - recent RFPs, hiring for relevant roles, technology migrations, post-funding spending\n- Are they showing early signals (WARM)? - pain point mentions, competitor dissatisfaction, exploring alternatives\n- No recent activity (COLD)? - no signals, stable/entrenched, not a priority\n\nReturn ONLY in this exact format with NO extra text:\nSCORE|[0-100]|REASON|[one sentence explanation]|SIGNALS|[recent buying signals or 'none found']|TECH_MATCH|[yes/no: which relevant technologies they use]|TECH_GAPS|[technologies missing that would benefit from]|COMPETITOR|[competitor name if using one, or 'none detected']|SWITCHING|[high/medium/low/unknown]|GROWTH|[growing/stable/declining: indicators]|TIMING|[hot/warm/cold: explanation]",
+      "example_output": "SCORE|92|REASON|Rubrik is a perfect fit - Computer Software company in cybersecurity/data management space, 3200 employees matches target range, addresses data resilience pain points directly|SIGNALS|Q3 FY2026 revenue growth 48% to $350M, new product launches (Rubrik Agent Cloud, Okta Recovery, DevOps Protection), AWS Bedrock partnership, CrowdStrike integration, stock surge 21.74%|TECH_MATCH|yes: uses AWS, Microsoft 365, has enterprise security stack|TECH_GAPS|could benefit from enhanced backup automation and AI-powered threat detection|COMPETITOR|possibly Veeam or Commvault but expanding beyond traditional backup|SWITCHING|medium: growing company adding new capabilities vs replacing|GROWTH|rapidly growing: 48% revenue growth, aggressive product expansion, new partnerships, enterprise customer acquisition|TIMING|hot: active product development, partnership expansion, post-earnings momentum, hiring for growth roles",
+      "cost_per_company": "$0.005",
+      "agent_optimization": {
+        "batch_scoring": "Agent should score companies in batches, checking if it has 20+ companies scoring >=60 before scoring all 100",
+        "early_stopping": "If first 30 companies yield 20+ high scorers, agent can stop early to save cost",
+        "adaptive_threshold": "If very few companies score >=60, agent should consider lowering threshold or broadening Apollo filters"
+      }
+    },
+    
+    "step_5": {
+      "name": "Filter and Output Qualified Prospects",
+      "action": "Filter companies based on score threshold, enrich with intelligence, format for output",
+      "filtering_logic": {
+        "primary_filter": "score >= 60",
+        "secondary_filters": [
+          "timing != 'cold' (optional - prioritize hot/warm)",
+          "exclude companies with disqualifying red flags",
+          "prioritize by score descending"
+        ]
+      },
+      "output_format": "CSV, JSON, or Google Sheets",
+      "output_schema": {
+        "target_company_context": {
+          "target_company": "original company we're prospecting for",
+          "target_website": "their website",
+          "target_value_proposition": "their value prop from ICP research",
+          "target_pain_points": "pain points they solve",
+          "target_buyer_roles": "decision maker titles",
+          "target_ideal_tech": "technologies their customers use",
+          "target_integrations": "platforms they integrate with"
+        },
+        "prospect_firmographics": {
+          "prospect_company_name": "company name",
+          "prospect_website": "company website",
+          "prospect_linkedin": "LinkedIn URL",
+          "prospect_industry": "industry classification",
+          "prospect_employee_count": "number of employees",
+          "prospect_revenue_range": "revenue bracket",
+          "prospect_headquarters": "city, state, country",
+          "prospect_founded_year": "year founded",
+          "prospect_public_private": "publicly traded symbol or 'private'"
+        },
+        "prospect_intelligence": {
+          "prospect_score": "0-100 ICP fit score",
+          "prospect_fit_reason": "why they're a good fit",
+          "prospect_buying_signals": "recent signals indicating buying intent",
+          "prospect_tech_stack": "relevant technologies they use",
+          "prospect_tech_gaps": "technologies they're missing",
+          "prospect_competitor_usage": "if using a competitor",
+          "prospect_growth_trajectory": "growing/stable/declining + indicators",
+          "prospect_timing": "hot/warm/cold + explanation"
+        },
+        "prospect_contact_info": {
+          "prospect_phone": "company phone if available",
+          "prospect_keywords": "Apollo keyword tags (useful for research)"
+        },
+        "actionable_insights": {
+          "outreach_angle": "suggested messaging angle based on pain points and tech gaps",
+          "priority_tier": "high/medium/low based on score + timing",
+          "next_steps": "recommended action (immediate outreach, nurture campaign, research more)"
+        }
+      },
+      "success_criteria": {
+        "minimum_prospects": 20,
+        "minimum_score": 60,
+        "ideal_count": "20-40 high-quality prospects",
+        "timing_distribution": "ideally 5-10 'hot', 10-20 'warm', rest can be 'cold' high-scorers"
+      },
+      "output_examples": {
+        "csv_filename": "prospects_for_{target_company}_{timestamp}.csv",
+        "json_filename": "prospects_for_{target_company}_{timestamp}.json",
+        "google_sheets_title": "Lead Gen Results - {target_company} - {date}"
+      }
+    }
+  },
+  
+  "agent_behavior": {
+    "autonomous_decisions": [
+      "Intelligently select which Apollo filters to use based on ICP specificity and completeness",
+      "Decide optimal number of companies to score based on early results (e.g. if first 30 yield 25 high-scorers, stop early)",
+      "Adjust Apollo filters and re-search if initial results are poor (e.g. too few matches or too many low scorers)",
+      "Dynamically set scoring threshold if >=60 yields too few or too many prospects",
+      "Prioritize prospects by combining score + timing + buying signals",
+      "Determine when to stop iterating and return results"
+    ],
+    "iteration_strategy": {
+      "initial_search": "Use strict filters based on ICP",
+      "iteration_1": "If <50 companies returned, broaden employee ranges and keywords slightly",
+      "iteration_2": "If <20 companies score >=60, either lower threshold to 50 or broaden filters more",
+      "max_iterations": 3,
+      "fallback": "If still insufficient results, inform user that ICP may be too narrow or market too small"
+    },
+    "error_handling": {
+      "api_failures": "Retry with exponential backoff (1s, 2s, 4s). After 3 failures, log error and continue with partial results.",
+      "malformed_llm_responses": "Attempt to extract parseable data. If completely unusable, skip that company and continue.",
+      "rate_limits": "If hitting Apollo rate limits, pause and batch remaining requests.",
+      "partial_data": "If Perplexity returns incomplete ICP data (missing sections), proceed with available data and note gaps in output."
+    },
+    "cost_optimization": {
+      "perplexity_costs": "$0.005 per call",
+      "scoring_strategy": "Score 50-80 companies typically. Early stopping if 20+ high-scorers found in first 30.",
+      "target_cost_per_run": "$0.25-$0.50 per target company researched",
+      "monthly_estimate": "20 target companies = $5-$10 in API costs"
+    },
+    "quality_over_quantity": "Agent prioritizes quality of prospects over hitting exact count targets. Better to return 15 highly qualified prospects than 30 mediocre ones."
+  },
+  
+  "api_specifications": {
+    "perplexity": {
+      "endpoint": "https://api.perplexity.ai/chat/completions",
+      "model": "sonar",
+      "auth_header": "Authorization: Bearer {{PERPLEXITY_API_KEY}}",
+      "request_format": {
+        "model": "sonar",
+        "messages": [{"role": "user", "content": "prompt"}]
+      },
+      "response_format": {
+        "data": {
+          "choices": [{"message": {"content": "response text"}}],
+          "citations": ["array of URLs visited"],
+          "search_results": "array of search result objects",
+          "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "cost": {"total_cost": 0.005}}
+        }
+      },
+      "cost": "$0.005 per request",
+      "rate_limits": "Not specified, likely generous",
+      "best_practices": [
+        "Perplexity browses multiple pages automatically - no need to specify",
+        "Returns citations showing sources visited for transparency",
+        "Pipe-delimited output is more reliable than JSON (no escaping issues)",
+        "Can handle complex multi-part research prompts well"
+      ]
+    },
+    
+    "openai": {
+      "endpoint": "https://api.openai.com/v1/chat/completions",
+      "model": "gpt-4o-mini",
+      "auth_header": "Authorization: Bearer {{OPENAI_API_KEY}}",
+      "structured_outputs": {
+        "enabled": true,
+        "parameter": "response_format",
+        "format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "schema_name",
+            "strict": true,
+            "schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+          }
+        },
+        "benefit": "Guarantees valid JSON matching exact schema - no parsing errors"
+      },
+      "cost": "~$0.0001 per request (very cheap)",
+      "rate_limits": "10,000 requests/min on paid tier",
+      "best_practices": [
+        "Always use structured outputs for JSON responses",
+        "Set strict: true to enforce schema",
+        "Much cheaper than Perplexity, use for reasoning tasks"
+      ]
+    },
+    
+    "apollo": {
+      "endpoint": "https://api.apollo.io/v1/organizations/search",
+      "method": "POST",
+      "auth_header": "X-Api-Key: {{APOLLO_API_KEY}}",
+      "rate_limits": {
+        "per_minute": 50,
+        "per_hour": 200,
+        "per_day": 600,
+        "note": "Rate limits apply to paid plans. Free trial may be more restrictive."
+      },
+      "credits": {
+        "trial": "599 search credits",
+        "paid_plan": "$49/month for 10,000 credits",
+        "cost_per_search": "1 credit regardless of results"
+      },
+      "pagination": {
+        "default_per_page": 10,
+        "max_per_page": 100,
+        "recommended": "Use per_page: 100 to minimize API calls"
+      },
+      "limitations": {
+        "people_search": "NOT available on free plan - requires paid subscription",
+        "contact_export": "NOT available on free plan",
+        "note": "Free plan only supports organization search, not contact-level data"
+      },
+      "best_practices": [
+        "Request per_page: 100 to get maximum results in one call",
+        "Check pagination.total_entries to see if more results available",
+        "Use breadcrumbs in response to verify which filters were applied",
+        "Keywords array per company is very rich (100+ tags) - useful for analysis"
+      ]
+    }
+  },
+  
+  "implementation_architecture": {
+    "framework": "LangChain with OpenAI Functions Agent",
+    "tools_required": [
+      {
+        "name": "research_icp",
+        "signature": "research_icp(company_url: str) -> str",
+        "description": "Deep ICP research using Perplexity API. Returns pipe-delimited comprehensive ICP profile.",
+        "implementation": "HTTP POST to Perplexity with enhanced ICP prompt"
+      },
+      {
+        "name": "search_companies",
+        "signature": "search_companies(filters: dict) -> list",
+        "description": "Search Apollo for companies matching dynamic filter configuration. Returns list of company objects.",
+        "implementation": "HTTP POST to Apollo with filters dict. Handle pagination if needed."
+      },
+      {
+        "name": "score_company",
+        "signature": "score_company(company: dict, icp_context: dict) -> str",
+        "description": "Comprehensive company scoring using Perplexity API. Returns pipe-delimited intelligence.",
+        "implementation": "HTTP POST to Perplexity with enhanced scoring prompt including company context and full ICP"
+      }
+    ],
+    "agent_workflow": "Agent receives company URL → calls research_icp → agent reasons about ICP → calls search_companies with intelligent filters → agent evaluates results → iteratively calls score_company for each prospect → agent filters and ranks results → returns final prospect list",
+    "no_tools_needed_for": [
+      "Parsing pipe-delimited or JSON responses (agent reads naturally)",
+      "Converting ICP sections into Apollo filter configuration (agent reasons through it)",
+      "Deciding which Apollo filters to use (agent makes intelligent decisions)",
+      "Filtering prospects by score threshold (agent applies logic)",
+      "Ranking and prioritizing prospects (agent sorts intelligently)",
+      "Formatting final output (agent structures data)",
+      "Deciding when to iterate or stop (agent evaluates progress)"
+    ],
+    "key_architectural_principle": "The agent's native reasoning eliminates all parsing, mapping, filtering, and orchestration logic that would require explicit code in Make.com or traditional automation. Only external API calls are exposed as tools - everything else is agent reasoning."
+  },
+  
+  "deployment_specifications": {
+    "environment_variables": [
+      "PERPLEXITY_API_KEY",
+      "OPENAI_API_KEY",
+      "APOLLO_API_KEY"
+    ],
+    "python_version": "3.10+",
+    "dependencies": [
+      "langchain",
+      "langchain-openai",
+      "requests",
+      "python-dotenv",
+      "pandas (optional, for CSV output)"
+    ],
+    "file_structure": {
+      "agent.py": "Main agent orchestration and execution",
+      "tools.py": "Tool implementations (research_icp, search_companies, score_company)",
+      "prompts.py": "Prompt templates for ICP research and scoring",
+      "config.py": "Configuration constants and API settings",
+      ".env.example": "Template for environment variables",
+      "requirements.txt": "Python dependencies",
+      "README.md": "Documentation and usage instructions"
+    },
+    "execution_interface": {
+      "cli": "python agent.py 'https://company.com'",
+      "programmatic": "from agent import LeadGenAgent; agent = LeadGenAgent(); results = agent.run('https://company.com')",
+      "future_web_interface": "Flask/FastAPI endpoint that accepts company URL and returns JSON results"
+    },
+    "output_options": [
+      "CSV file saved locally",
+      "JSON file saved locally",
+      "Google Sheets integration (future)",
+      "Airtable write-back (future)",
+      "Return structured Python dict for programmatic use"
+    ]
+  },
+  
+  "enhancement_roadmap": {
+    "phase_1_completed": {
+      "capabilities": [
+        "Deep ICP research with technology, funding, geographic, behavioral intelligence",
+        "Intelligent Apollo filter generation using all available advanced filters",
+        "Comprehensive prospect scoring with buying signals, tech compatibility, competitive intel, timing",
+        "Autonomous iteration and error handling",
+        "Quality output with actionable intelligence"
+      ]
+    },
+    "phase_2_future": {
+      "people_search": {
+        "description": "Once Apollo paid plan activated, add people search to find specific decision-makers",
+        "new_tool": "find_decision_makers(company_id: str, buyer_roles: list) -> list",
+        "implementation": "Use Apollo /v1/mixed_people/search endpoint with person_titles filter",
+        "output_enhancement": "Include 2-3 specific contacts per company with names, titles, emails, LinkedIn profiles"
+      },
+      "email_verification": {
+        "description": "Verify email deliverability using Hunter.io or similar",
+        "new_tool": "verify_emails(email_list: list) -> list",
+        "benefit": "Improve email deliverability rates"
+      },
+      "personalization_generation": {
+        "description": "Generate personalized outreach messages per prospect",
+        "new_tool": "generate_outreach(prospect: dict, icp: dict) -> str",
+        "implementation": "Use GPT-4 to craft personalized email based on prospect intelligence",
+        "output": "1-2 paragraph personalized email or LinkedIn message per prospect"
+      },
+      "competitive_research": {
+        "description": "Deeper competitive intelligence per prospect",
+        "enhancement": "Identify which competitors they use, contract renewal timing, pain points with current solution"
+      },
+      "enrichment_waterfall": {
+        "description": "Use multiple data sources (Clearbit, ZoomInfo, BuiltWith) to enrich company data",
+        "benefit": "More complete tech stack visibility and firmographic data"
+      }
+    },
+    "phase_3_future": {
+      "web_interface": "Flask/FastAPI web app where users can input company URLs and get interactive results",
+      "airtable_integration": "Auto-sync results to Airtable for CRM workflow",
+      "email_automation": "Integrate with Instantly.ai or similar to auto-send personalized outreach",
+      "feedback_loop": "Track which prospects convert to allow agent to learn and improve ICP over time"
+    }
+  },
+  
+  "success_metrics": {
+    "output_quality": {
+      "minimum_prospects": 20,
+      "average_score": ">=70",
+      "timing_distribution": "At least 30% hot or warm prospects",
+      "data_completeness": "All core fields populated for 90%+ of prospects"
+    },
+    "efficiency": {
+      "execution_time": "<5 minutes per target company",
+      "api_cost": "<$0.50 per target company",
+      "api_calls": "<120 per execution (1 ICP + 1 Apollo + ~100 scoring)"
+    },
+    "business_value": {
+      "sales_qualified_leads": "15-25 per target company researched",
+      "outreach_conversion": "Target 10-20% response rate on outreach",
+      "time_saved": "Manual research would take 2-3 hours per company, agent does it in <5 minutes"
+    }
+  }
+}

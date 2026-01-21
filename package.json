@@ -1,0 +1,35 @@
+{
+  "name": "lead-gen-agent",
+  "version": "1.0.0",
+  "description": "Autonomous AI agent for lead generation using LangChain, Perplexity, OpenAI, and Apollo APIs",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "ai-agent",
+    "langchain",
+    "lead-generation",
+    "apollo",
+    "perplexity"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@langchain/core": "^0.3.25",
+    "@langchain/openai": "^0.3.15",
+    "axios": "^1.7.9",
+    "dotenv": "^16.4.7",
+    "langchain": "^0.3.9",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
